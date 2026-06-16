@@ -1,0 +1,1146 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tally → Odoo Middleware</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet" />
+    <style>
+      :root {
+        --bg-base:       #0d0f14;
+        --bg-card:       #151820;
+        --bg-card-inner: #1b1f2a;
+        --bg-input:      #1f2436;
+        --border:        #2a2f45;
+        --border-focus:  #4f6ef7;
+        --text-primary:  #e6eaf5;
+        --text-secondary:#8892b0;
+        --text-muted:    #4a5568;
+        --accent:        #4f6ef7;
+        --accent-hover:  #3d5ce6;
+        --accent-glow:   rgba(79, 110, 247, 0.25);
+        --success:       #22c55e;
+        --success-bg:    rgba(34, 197, 94, 0.12);
+        --danger:        #f87272;
+        --danger-bg:     rgba(248, 114, 114, 0.12);
+        --warning:       #facc15;
+        --warning-bg:    rgba(250, 204, 21, 0.1);
+        --badge-step:    linear-gradient(135deg, #4f6ef7, #7c3aed);
+        --card-shadow:   0 4px 24px rgba(0,0,0,0.4);
+        --transition:    0.2s ease;
+      }
+
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      body {
+        font-family: 'Inter', sans-serif;
+        background: var(--bg-base);
+        color: var(--text-primary);
+        min-height: 100vh;
+        font-size: 14px;
+        line-height: 1.6;
+      }
+
+      /* ── Navbar ── */
+      .navbar {
+        position: fixed;
+        top: 0; left: 0; right: 0;
+        z-index: 1000;
+        height: 58px;
+        display: flex;
+        align-items: center;
+        padding: 0 24px;
+        background: rgba(13,15,20,0.85);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+        gap: 16px;
+      }
+      .navbar-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-primary);
+        letter-spacing: -0.2px;
+      }
+      .navbar-brand .brand-icon {
+        width: 30px; height: 30px;
+        background: var(--badge-step);
+        border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 14px;
+        box-shadow: 0 2px 10px var(--accent-glow);
+      }
+      .navbar-right {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .stat-chip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--text-secondary);
+        background: var(--bg-card-inner);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        padding: 4px 12px;
+      }
+      .stat-chip strong { color: var(--text-primary); }
+      .pill {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 20px;
+        letter-spacing: 0.3px;
+      }
+      .pill-success { background: var(--success-bg); color: var(--success); border: 1px solid rgba(34,197,94,0.2); }
+      .pill-danger  { background: var(--danger-bg);  color: var(--danger);  border: 1px solid rgba(248,114,114,0.2); }
+      .pill-muted   { background: var(--bg-card-inner); color: var(--text-secondary); border: 1px solid var(--border); }
+      .pill-accent  { background: var(--accent-glow); color: #a5b4ff; border: 1px solid rgba(79,110,247,0.3); }
+
+      /* ── Main layout ── */
+      main {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 78px 20px 48px;
+      }
+
+      /* ── Cards ── */
+      .card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        margin-bottom: 20px;
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        transition: border-color var(--transition);
+      }
+      .card:hover { border-color: #363c57; }
+
+      .card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg-card-inner);
+        gap: 12px;
+      }
+      .card-header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text-primary);
+      }
+      .step-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 10px;
+        border-radius: 20px;
+        background: var(--badge-step);
+        color: #fff;
+        letter-spacing: 0.2px;
+        box-shadow: 0 2px 8px var(--accent-glow);
+      }
+
+      .card-body {
+        padding: 20px;
+      }
+
+      /* ── Form controls ── */
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 16px;
+      }
+      .form-group { display: flex; flex-direction: column; gap: 6px; }
+      .form-group.col-span-2 { grid-column: span 2; }
+      .form-group.col-span-3 { grid-column: span 3; }
+      .form-group.full { grid-column: 1 / -1; }
+
+      label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        letter-spacing: 0.3px;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      label .icon-btn {
+        background: none;
+        border: none;
+        cursor: pointer;
+        color: var(--text-muted);
+        padding: 0;
+        font-size: 13px;
+        line-height: 1;
+        transition: color var(--transition);
+      }
+      label .icon-btn:hover { color: var(--accent); }
+
+      input[type="text"],
+      input[type="password"],
+      input[type="date"],
+      input[type="email"],
+      select,
+      textarea {
+        width: 100%;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text-primary);
+        font-family: inherit;
+        font-size: 13px;
+        padding: 9px 12px;
+        outline: none;
+        transition: border-color var(--transition), box-shadow var(--transition);
+        -webkit-appearance: none;
+        appearance: none;
+      }
+      input:focus, select:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-glow); }
+      input::placeholder { color: var(--text-muted); }
+      input[readonly] { opacity: 0.6; cursor: default; }
+
+      select { cursor: pointer; }
+      select option { background: var(--bg-card); color: var(--text-primary); }
+
+      /* ── Multi-select dropdown style ── */
+      .voucher-select-wrap {
+        position: relative;
+      }
+      .voucher-select-wrap select {
+        padding-right: 32px;
+      }
+      .voucher-select-wrap::after {
+        content: '\F282';
+        font-family: 'Bootstrap Icons';
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        pointer-events: none;
+        font-size: 13px;
+      }
+
+      /* ── Checkbox ── */
+      .checkbox-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 4px;
+      }
+      .checkbox-group input[type="checkbox"] {
+        width: 16px; height: 16px;
+        border-radius: 4px;
+        background: var(--bg-input);
+        border: 1px solid var(--border);
+        cursor: pointer;
+        appearance: none;
+        position: relative;
+        flex-shrink: 0;
+      }
+      .checkbox-group input[type="checkbox"]:checked {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .checkbox-group input[type="checkbox"]:checked::after {
+        content: '\F26B';
+        font-family: 'Bootstrap Icons';
+        position: absolute;
+        top: 50%; left: 50%;
+        transform: translate(-50%, -50%);
+        color: #fff;
+        font-size: 10px;
+        line-height: 1;
+      }
+      .checkbox-group label {
+        text-transform: none;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-primary);
+        letter-spacing: 0;
+        cursor: pointer;
+        margin: 0;
+      }
+
+      /* ── Buttons ── */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        padding: 8px 16px;
+        cursor: pointer;
+        transition: all var(--transition);
+        white-space: nowrap;
+        text-decoration: none;
+      }
+      .btn:disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        box-shadow: 0 2px 12px var(--accent-glow);
+      }
+      .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); box-shadow: 0 4px 18px var(--accent-glow); transform: translateY(-1px); }
+
+      .btn-outline {
+        background: transparent;
+        border-color: var(--border);
+        color: var(--text-secondary);
+      }
+      .btn-outline:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+      .btn-ghost {
+        background: var(--bg-card-inner);
+        border-color: var(--border);
+        color: var(--text-secondary);
+      }
+      .btn-ghost:hover { border-color: #363c57; color: var(--text-primary); }
+
+      .btn-success {
+        background: transparent;
+        border-color: rgba(34,197,94,0.4);
+        color: var(--success);
+      }
+      .btn-success:hover { background: var(--success-bg); border-color: var(--success); transform: translateY(-1px); }
+
+      .btn-warning {
+        background: transparent;
+        border-color: rgba(250,204,21,0.3);
+        color: var(--warning);
+      }
+      .btn-warning:hover { background: var(--warning-bg); border-color: var(--warning); }
+
+      .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 6px; }
+      .btn-lg { padding: 10px 22px; font-size: 14px; }
+
+      /* ── Voucher section ── */
+      .voucher-section {
+        background: var(--bg-card-inner);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .voucher-section-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-secondary);
+        text-transform: uppercase;
+        letter-spacing: 0.3px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .voucher-row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .voucher-row .voucher-select-wrap {
+        flex: 1;
+        min-width: 200px;
+      }
+      .voucher-hint {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 4px;
+      }
+
+      /* ── Action bar ── */
+      .action-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 4px;
+      }
+
+      /* ── Flow buttons row ── */
+      .flow-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .flow-btn {
+        background: var(--bg-card-inner);
+        border: 1px solid var(--border);
+        color: var(--text-secondary);
+        border-radius: 8px;
+        padding: 7px 14px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: all var(--transition);
+      }
+      .flow-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+      .flow-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+      .flow-hint {
+        font-size: 11.5px;
+        color: var(--text-muted);
+        margin-top: 10px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .flow-hint .arrow { color: var(--accent); font-weight: 700; }
+
+      /* ── Step 2 info ── */
+      .step2-info {
+        font-size: 13px;
+        color: var(--text-secondary);
+        line-height: 1.6;
+      }
+      .step2-info strong { color: var(--text-primary); }
+
+      /* ── Toast ── */
+      .toast-container {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        pointer-events: none;
+      }
+      .toast-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 16px;
+        font-size: 13px;
+        color: var(--text-primary);
+        box-shadow: 0 8px 32px rgba(0,0,0,.5);
+        pointer-events: all;
+        animation: slideIn 0.25s ease;
+        min-width: 260px;
+        max-width: 400px;
+      }
+      .toast-item.success { border-left: 3px solid var(--success); }
+      .toast-item.danger  { border-left: 3px solid var(--danger); }
+      .toast-item.warning { border-left: 3px solid var(--warning); }
+      .toast-icon { font-size: 16px; flex-shrink: 0; }
+      .toast-icon.success { color: var(--success); }
+      .toast-icon.danger  { color: var(--danger); }
+      .toast-icon.warning { color: var(--warning); }
+      .toast-msg { flex: 1; line-height: 1.4; }
+      .toast-close {
+        background: none; border: none; cursor: pointer;
+        color: var(--text-muted); font-size: 14px;
+        transition: color var(--transition);
+        padding: 0;
+      }
+      .toast-close:hover { color: var(--text-primary); }
+      @keyframes slideIn {
+        from { opacity: 0; transform: translateX(24px); }
+        to   { opacity: 1; transform: translateX(0); }
+      }
+
+      /* ── Loading overlay ── */
+      .loading-overlay {
+        position: fixed; inset: 0;
+        background: rgba(0,0,0,0.6);
+        backdrop-filter: blur(4px);
+        display: none; align-items: center; justify-content: center;
+        z-index: 1055; flex-direction: column; gap: 16px;
+      }
+      .loading-overlay.active { display: flex; }
+      .spinner {
+        width: 40px; height: 40px;
+        border: 3px solid var(--border);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      .loading-text { font-size: 13px; color: var(--text-secondary); }
+
+      /* ── Divider ── */
+      .divider {
+        height: 1px; background: var(--border);
+        margin: 4px 0;
+      }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar { width: 6px; }
+      ::-webkit-scrollbar-track { background: var(--bg-base); }
+      ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+      ::-webkit-scrollbar-thumb:hover { background: #3a3f5c; }
+
+      /* Date input icon color fix for dark */
+      input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.6); cursor: pointer; }
+
+      @media (max-width: 640px) {
+        .form-grid { grid-template-columns: 1fr; }
+        .form-group.col-span-2, .form-group.col-span-3 { grid-column: span 1; }
+        .voucher-row { flex-direction: column; }
+        .voucher-row .voucher-select-wrap { width: 100%; }
+      }
+    </style>
+
+    <script>
+      const appState = { configSaved: false, odooOk: false, tallyOk: false };
+
+      /* ── API helper ── */
+      async function api(path, method = 'GET', body = null) {
+        const opts = { method, headers: { 'Content-Type': 'application/json' } };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(path, opts);
+        if (!res.ok) {
+          let d; try { d = await res.json(); } catch {}
+          throw new Error((d && d.detail) || res.statusText);
+        }
+        return res.json();
+      }
+
+      /* ── Toast ── */
+      function toast(message, variant = 'success') {
+        const iconMap = { success: 'bi-check-circle-fill', danger: 'bi-x-circle-fill', warning: 'bi-exclamation-triangle-fill' };
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = `toast-item ${variant}`;
+        el.innerHTML = `
+          <i class="bi ${iconMap[variant] || iconMap.success} toast-icon ${variant}"></i>
+          <span class="toast-msg">${message}</span>
+          <button class="toast-close" onclick="this.parentElement.remove()"><i class="bi bi-x"></i></button>
+        `;
+        container.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(24px)'; el.style.transition = '0.3s'; setTimeout(() => el.remove(), 300); }, 4500);
+      }
+
+      /* ── Overlay ── */
+      function overlay(show) {
+        document.getElementById('loadingOverlay').classList.toggle('active', !!show);
+      }
+
+      /* ── Enable / disable flow buttons ── */
+      function setFlowDisabled(disabled) {
+        document.querySelectorAll('[data-flow-btn]').forEach(b => b.disabled = disabled);
+      }
+      function refreshEnablement() {
+        const ok = appState.configSaved && appState.odooOk && appState.tallyOk;
+        setFlowDisabled(!ok);
+        const badge = document.getElementById('step2_badge');
+        if (badge) {
+          badge.textContent = ok ? 'Unlocked' : 'Locked';
+          badge.className = ok ? 'pill pill-success' : 'pill pill-muted';
+        }
+      }
+
+      /* ── Date helpers ── */
+      function parseDateFromCustom(dateStr) {
+        if (!dateStr) return '';
+        const months = { Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11 };
+        const parts = dateStr.split('-');
+        if (parts.length === 3) {
+          const d = new Date(parts[2], months[parts[1]], parts[0]);
+          if (!isNaN(d)) return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+        }
+        return dateStr;
+      }
+      function formatDateToSave(inputVal) {
+        if (!inputVal) return '';
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const d = new Date(inputVal);
+        if (isNaN(d.getTime())) return inputVal;
+        return `${String(d.getDate()).padStart(2,'0')}-${months[d.getMonth()]}-${d.getFullYear()}`;
+      }
+
+      /* ── Load config ── */
+      async function load() {
+        try {
+          const st = await api('/api/status');
+          document.getElementById('statusText').textContent = st.ok ? 'OK' : 'Not Ready';
+          const licEl = document.getElementById('licenseChip');
+          licEl.textContent = st.license.mode + (st.license.active ? ' (active)' : ' (inactive)');
+          licEl.className = 'pill ' + (st.license.active ? 'pill-success' : 'pill-danger');
+          appState.configSaved = !!st.configured;
+        } catch(e) { document.getElementById('statusText').textContent = 'Error'; }
+
+        try {
+          const cfg = await api('/api/config');
+          ['tally_url','odoo_url','odoo_db','odoo_username','odoo_password','odoo_version'].forEach(k => {
+            const el = document.getElementById(k); if (el) el.value = cfg[k] || '';
+          });
+          if (cfg.odoo_company && cfg.odoo_company_name) {
+            const sel = document.getElementById('odoo_company');
+            sel.setAttribute('data-saved-value', cfg.odoo_company);
+            const opt = document.createElement('option'); opt.value = cfg.odoo_company; opt.textContent = cfg.odoo_company_name; opt.selected = true;
+            sel.appendChild(opt);
+          }
+          if (cfg.tally_company) document.getElementById('tally_company').setAttribute('data-saved-value', cfg.tally_company);
+          if (cfg.date_from) document.getElementById('date_from').value = parseDateFromCustom(cfg.date_from);
+          if (cfg.date_to)   document.getElementById('date_to').value   = parseDateFromCustom(cfg.date_to);
+          document.getElementById('verify_ssl').checked = cfg.verify_ssl !== false;
+          document.getElementById('create_pickings').checked = cfg.create_pickings !== false;
+          // Store saved voucher type for restoration after fetch
+          if (cfg.sales_voucher_types) document.getElementById('voucher_type').setAttribute('data-saved-value', cfg.sales_voucher_types.split(',')[0].trim());
+        } catch(e) {}
+        refreshEnablement();
+      }
+
+      /* ── Generic action wrapper ── */
+      async function handleAction(fn) {
+        overlay(true);
+        try {
+          const r = await fn();
+          if (r && r.message) toast(r.message, 'success');
+        } catch(e) {
+          toast(e.message || 'Operation failed', 'danger');
+        } finally {
+          overlay(false);
+        }
+      }
+
+      /* ── save config ── */
+      async function save() {
+        const odooSel = document.getElementById('odoo_company');
+        const selectedOpt = odooSel.options[odooSel.selectedIndex];
+        const voucherType = document.getElementById('voucher_type').value;
+        const cfg = {
+          tally_url: document.getElementById('tally_url').value,
+          odoo_url: document.getElementById('odoo_url').value,
+          odoo_db: document.getElementById('odoo_db').value,
+          odoo_username: document.getElementById('odoo_username').value,
+          odoo_password: document.getElementById('odoo_password').value,
+          odoo_version: document.getElementById('odoo_version').value,
+          odoo_company: document.getElementById('odoo_company').value,
+          odoo_company_name: selectedOpt ? selectedOpt.text : '',
+          tally_company: document.getElementById('tally_company').value,
+          date_from: formatDateToSave(document.getElementById('date_from').value),
+          date_to:   formatDateToSave(document.getElementById('date_to').value),
+          verify_ssl: document.getElementById('verify_ssl').checked,
+          create_pickings: document.getElementById('create_pickings').checked,
+          sales_voucher_types: voucherType,
+          purchase_voucher_types: voucherType, // mirror same selection for purchase flow
+        };
+        await handleAction(() => api('/api/config', 'POST', cfg));
+        appState.configSaved = true;
+        refreshEnablement();
+      }
+
+      /* ── Fetch helpers ── */
+      async function fetchTallyCompanies() {
+        try {
+          const result = await api('/api/fetch/tally_companies');
+          const sel = document.getElementById('tally_company');
+          const saved = sel.getAttribute('data-saved-value') || sel.value;
+          sel.innerHTML = '<option value="">-- Select Company --</option>';
+          result.companies.forEach(c => {
+            const opt = document.createElement('option'); opt.value = c.name; opt.textContent = c.name; sel.appendChild(opt);
+          });
+          if (saved) { const m = Array.from(sel.options).find(o => o.value == saved); if (m) sel.value = saved; }
+          if (result.companies.length === 1 && !saved) sel.value = result.companies[0].name;
+          // Auto-refresh voucher types for the now-selected company
+          fetchVoucherTypes();
+        } catch(e) { toast('Failed to fetch Tally companies: ' + e.message, 'danger'); }
+      }
+
+      async function fetchOdooCompanies() {
+        try {
+          const result = await api('/api/fetch/odoo_companies');
+          const sel = document.getElementById('odoo_company');
+          const saved = sel.getAttribute('data-saved-value') || sel.value;
+          sel.innerHTML = '<option value="">-- Select Company --</option>';
+          result.companies.forEach(c => {
+            const opt = document.createElement('option'); opt.value = c.id; opt.textContent = c.name; sel.appendChild(opt);
+          });
+          if (saved) { const m = Array.from(sel.options).find(o => o.value == saved); if (m) sel.value = saved; }
+          if (result.companies.length === 1 && !saved) sel.value = result.companies[0].id;
+        } catch(e) { toast('Failed to fetch Odoo companies: ' + e.message, 'danger'); }
+      }
+
+      async function fetchOdooVersion() {
+        try {
+          const result = await api('/api/fetch/odoo_version');
+          if (result.version) {
+            let v = result.version.replace(/\+e$/i, '');
+            document.getElementById('odoo_version').value = v;
+            toast('Odoo version: ' + v, 'success');
+          }
+        } catch(e) { toast('Failed to fetch Odoo version: ' + e.message, 'danger'); }
+      }
+
+      async function testOdoo() {
+        await handleAction(() => api('/api/test/odoo', 'POST'));
+        appState.odooOk = true;
+        refreshEnablement();
+      }
+
+      async function testTally() {
+        await handleAction(() => api('/api/test/tally', 'POST'));
+        appState.tallyOk = true;
+        refreshEnablement();
+      }
+
+      /* ── Voucher type fetch & populate single select ── */
+      async function fetchVoucherTypes() {
+        const sel = document.getElementById('voucher_type');
+        const savedVal = sel.getAttribute('data-saved-value') || sel.value;
+        // Read the currently selected Tally company from the UI (not the saved config)
+        const tallyCompany = document.getElementById('tally_company').value;
+        const qs = tallyCompany ? '?company_name=' + encodeURIComponent(tallyCompany) : '';
+        try {
+          sel.innerHTML = '<option value="">Loading…</option>';
+          const result = await api('/api/fetch/tally_voucher_types' + qs);
+          sel.innerHTML = '<option value="" data-parent="">-- Select Voucher Type --</option>';
+          result.voucher_types.forEach(vt => {
+            const opt = document.createElement('option');
+            opt.value = vt.name;
+            opt.dataset.parent = vt.parent || '';  // store the parent type for routing
+            opt.textContent = vt.name + (vt.parent ? ' (' + vt.parent + ')' : '');
+            if (savedVal && savedVal.toLowerCase() === vt.name.toLowerCase()) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          const co = tallyCompany ? ' for ' + tallyCompany : '';
+          toast('Fetched ' + result.voucher_types.length + ' voucher types' + co, 'success');
+        } catch(e) {
+          sel.innerHTML = '<option value="" data-parent="">-- Select Voucher Type --</option>';
+          toast('Failed to fetch voucher types: ' + e.message, 'danger');
+        }
+      }
+
+      /* ── Test (dry-run): fetch from Tally, validate vs Odoo, show preview panel ── */
+      async function testVoucher() {
+        const sel = document.getElementById('voucher_type');
+        const vt = sel.value;
+        if (!vt) { toast('Please select a voucher type first', 'warning'); return; }
+        const selectedOpt = sel.options[sel.selectedIndex];
+        const vtParent = selectedOpt ? (selectedOpt.dataset.parent || '') : '';
+
+        const panel = document.getElementById('dryRunPanel');
+        panel.innerHTML = '<div style="display:flex;align-items:center;gap:10px;color:var(--text-secondary);font-size:13px;"><div class="spinner" style="width:20px;height:20px;border-width:2px;"></div> Running dry-run validation…</div>';
+        panel.style.display = 'block';
+        overlay(true);
+        try {
+          const qs = '?voucher_name=' + encodeURIComponent(vt)
+                    + (vtParent ? '&voucher_parent=' + encodeURIComponent(vtParent) : '');
+          const r = await api('/api/test/voucher' + qs, 'POST');
+          renderDryRunPanel(r);
+        } catch(e) {
+          panel.innerHTML = `
+            <div style="display:flex;align-items:center;gap:10px;padding:12px;background:var(--danger-bg);border:1px solid rgba(248,114,114,.25);border-radius:8px;color:var(--danger);font-size:13px;">
+              <i class="bi bi-x-octagon-fill" style="font-size:16px;flex-shrink:0"></i>
+              <div><strong>Dry Run Failed</strong><br><span style="color:var(--text-secondary)">${e.message || 'Unknown error'}</span></div>
+            </div>`;
+        } finally { overlay(false); }
+      }
+
+      function renderDryRunPanel(r) {
+        const panel = document.getElementById('dryRunPanel');
+        const s = r.summary;
+        const statusColor = s.errors > 0 ? 'var(--danger)' : s.warnings > 0 ? 'var(--warning)' : 'var(--success)';
+        const statusIcon  = s.errors > 0 ? 'bi-exclamation-triangle-fill' : s.warnings > 0 ? 'bi-exclamation-circle-fill' : 'bi-check-circle-fill';
+        const statusText  = s.errors > 0 ? 'Issues Found' : s.warnings > 0 ? 'Ready with Warnings' : 'All Records Valid';
+
+        // Summary bar
+        let html = `
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:${statusColor};">
+              <i class="bi ${statusIcon}"></i> Dry Run: ${statusText}
+              <span style="font-size:11px;font-weight:400;color:var(--text-muted);">(no records created)</span>
+            </div>
+            <button onclick="document.getElementById('dryRunPanel').style.display='none'" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:16px;line-height:1;"><i class="bi bi-x"></i></button>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <div style="flex:1;min-width:90px;background:var(--bg-card-inner);border:1px solid var(--border);border-radius:8px;padding:10px 14px;text-align:center;">
+              <div style="font-size:22px;font-weight:700;color:var(--text-primary);">${s.total + (s.skipped||0)}</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Total Found</div>
+            </div>
+            ${(s.skipped||0) > 0 ? `<div style="flex:1;min-width:90px;background:var(--bg-card-inner);border:1px dashed var(--border);border-radius:8px;padding:10px 14px;text-align:center;">
+              <div style="font-size:22px;font-weight:700;color:var(--text-muted);">${s.skipped}</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Cancelled</div>
+            </div>` : ''}
+            <div style="flex:1;min-width:90px;background:var(--success-bg);border:1px solid rgba(34,197,94,.2);border-radius:8px;padding:10px 14px;text-align:center;">
+              <div style="font-size:22px;font-weight:700;color:var(--success);">${s.ready}</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Ready</div>
+            </div>
+            <div style="flex:1;min-width:90px;background:var(--warning-bg);border:1px solid rgba(250,204,21,.2);border-radius:8px;padding:10px 14px;text-align:center;">
+              <div style="font-size:22px;font-weight:700;color:var(--warning);">${s.warnings}</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Warnings</div>
+            </div>
+            <div style="flex:1;min-width:90px;background:var(--danger-bg);border:1px solid rgba(248,114,114,.2);border-radius:8px;padding:10px 14px;text-align:center;">
+              <div style="font-size:22px;font-weight:700;color:var(--danger);">${s.errors}</div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Errors</div>
+            </div>
+          </div>`;
+
+        // Records table
+        if (r.records && r.records.length > 0) {
+          html += `<div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border);">
+            <table style="width:100%;border-collapse:collapse;font-size:12px;">
+              <thead>
+                <tr style="background:var(--bg-card-inner);color:var(--text-muted);">
+                  <th style="padding:8px 12px;text-align:left;font-weight:600;white-space:nowrap;">Voucher #</th>
+                  <th style="padding:8px 12px;text-align:left;font-weight:600;">Date</th>
+                  <th style="padding:8px 12px;text-align:left;font-weight:600;">Partner</th>
+                  <th style="padding:8px 12px;text-align:center;font-weight:600;">Lines</th>
+                  <th style="padding:8px 12px;text-align:right;font-weight:600;white-space:nowrap;">Lines Amt</th>
+                  <th style="padding:8px 12px;text-align:right;font-weight:600;white-space:nowrap;">Tax Amt</th>
+                  <th style="padding:8px 12px;text-align:right;font-weight:600;white-space:nowrap;">Tally Total</th>
+                  <th style="padding:8px 12px;text-align:center;font-weight:600;">Status</th>
+                  <th style="padding:8px 12px;text-align:left;font-weight:600;">Validation Notes</th>
+                </tr>
+              </thead><tbody>`;
+          r.records.forEach((rec, i) => {
+            const sc = rec.status === 'ok' ? 'var(--success)' : rec.status === 'warning' ? 'var(--warning)' : 'var(--danger)';
+            const si = rec.status === 'ok' ? 'bi-check-circle-fill' : rec.status === 'warning' ? 'bi-exclamation-circle-fill' : 'bi-x-circle-fill';
+            const dateFmt = rec.date && rec.date.length === 8
+              ? rec.date.slice(0,4)+'-'+rec.date.slice(4,6)+'-'+rec.date.slice(6,8) : rec.date;
+
+            // Total mismatch highlight
+            const computed = (rec.lines_total||0) + (rec.tax_total||0);
+            const tallyT   = rec.tally_total || 0;
+            const totalMismatch = tallyT > 0 && Math.abs(computed - tallyT) / tallyT > 0.01;
+            const totalStyle = totalMismatch ? 'color:var(--danger);font-weight:600;' : 'color:var(--text-secondary);';
+
+            // Build notes HTML
+            const errItems  = (rec.issues  ||[]).map(m => `<div style="display:flex;gap:4px;align-items:flex-start;"><i class="bi bi-x-circle-fill" style="color:var(--danger);font-size:10px;margin-top:2px;flex-shrink:0;"></i><span>${m}</span></div>`).join('');
+            const warnItems = (rec.warnings||[]).map(m => `<div style="display:flex;gap:4px;align-items:flex-start;"><i class="bi bi-exclamation-circle-fill" style="color:var(--warning);font-size:10px;margin-top:2px;flex-shrink:0;"></i><span>${m}</span></div>`).join('');
+            const notesHtml = errItems + warnItems || '<span style="color:var(--success);">✓ All checks passed</span>';
+
+            html += `<tr style="border-top:1px solid var(--border);vertical-align:top;">
+              <td style="padding:8px 12px;color:var(--text-primary);font-family:monospace;white-space:nowrap;">${rec.vno}</td>
+              <td style="padding:8px 12px;color:var(--text-secondary);white-space:nowrap;">${dateFmt}</td>
+              <td style="padding:8px 12px;color:var(--text-primary);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${rec.partner}">${rec.partner}</td>
+              <td style="padding:8px 12px;text-align:center;color:var(--text-secondary);">${rec.products}</td>
+              <td style="padding:8px 12px;text-align:right;color:var(--text-secondary);white-space:nowrap;">${(rec.lines_total||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td>
+              <td style="padding:8px 12px;text-align:right;color:var(--text-secondary);white-space:nowrap;">${(rec.tax_total||0).toLocaleString('en-IN',{minimumFractionDigits:2})}</td>
+              <td style="padding:8px 12px;text-align:right;white-space:nowrap;${totalStyle}">${(rec.tally_total||0).toLocaleString('en-IN',{minimumFractionDigits:2})}${totalMismatch ? ' <i class="bi bi-exclamation-triangle-fill" style="color:var(--danger);font-size:10px;"></i>' : ''}</td>
+              <td style="padding:8px 12px;text-align:center;"><i class="bi ${si}" style="color:${sc};font-size:14px;"></i></td>
+              <td style="padding:8px 12px;color:var(--text-secondary);font-size:11px;line-height:1.6;">${notesHtml}</td>
+            </tr>`;
+          });
+          html += '</tbody></table></div>';
+        } else {
+          html += `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;"><i class="bi bi-inbox" style="font-size:24px;display:block;margin-bottom:8px;"></i>No vouchers found for this type in the selected date range.</div>`;
+        }
+
+        panel.innerHTML = html;
+      }
+
+      /* ── Sync selected voucher: saves config → routes via /api/sync/voucher ── */
+      async function syncVoucher() {
+        const sel = document.getElementById('voucher_type');
+        const vt = sel.value;
+        if (!vt) { toast('Please select a voucher type first', 'warning'); return; }
+        // Read the parent type stored on the selected option
+        const selectedOpt = sel.options[sel.selectedIndex];
+        const vtParent = selectedOpt ? (selectedOpt.dataset.parent || '') : '';
+
+        // Persist the chosen voucher type into config first
+        const odooSel = document.getElementById('odoo_company');
+        const odooOpt = odooSel.options[odooSel.selectedIndex];
+        const cfg = {
+          tally_url: document.getElementById('tally_url').value,
+          odoo_url: document.getElementById('odoo_url').value,
+          odoo_db: document.getElementById('odoo_db').value,
+          odoo_username: document.getElementById('odoo_username').value,
+          odoo_password: document.getElementById('odoo_password').value,
+          odoo_version: document.getElementById('odoo_version').value,
+          odoo_company: document.getElementById('odoo_company').value,
+          odoo_company_name: odooOpt ? odooOpt.text : '',
+          tally_company: document.getElementById('tally_company').value,
+          date_from: formatDateToSave(document.getElementById('date_from').value),
+          date_to:   formatDateToSave(document.getElementById('date_to').value),
+          verify_ssl: document.getElementById('verify_ssl').checked,
+          create_pickings: document.getElementById('create_pickings').checked,
+          sales_voucher_types: vt,
+          purchase_voucher_types: vt,
+        };
+        overlay(true);
+        try {
+          await api('/api/config', 'POST', cfg);
+          appState.configSaved = true;
+          refreshEnablement();
+          // Call the new dynamic voucher sync endpoint with name + parent
+          const qs = '?voucher_name=' + encodeURIComponent(vt)
+                    + (vtParent ? '&voucher_parent=' + encodeURIComponent(vtParent) : '');
+          const r = await api('/api/sync/voucher' + qs, 'POST');
+          toast((r && r.message) || ('Synced: ' + vt), 'success');
+        } catch(e) {
+          toast('Sync failed: ' + (e.message || 'Unknown error'), 'danger');
+        } finally { overlay(false); }
+      }
+
+      /* ── Master data sequence ── */
+      async function runMastersSeq() {
+        const tasks = [
+          ['/api/sync/accounts'],
+          ['/api/sync/units_of_measure'],
+          ['/api/sync/categories'],
+          ['/api/sync/products'],
+          ['/api/sync/partners'],
+          ['/api/sync/pricelists'],
+          ['/api/sync/locations'],
+          ['/api/sync/payment_journals'],
+        ];
+        for (const [url] of tasks) await handleAction(() => api(url, 'POST'));
+        toast('Master data sequence completed', 'success');
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        load().then(() => {
+          if (document.getElementById('odoo_url').value) fetchOdooCompanies();
+          if (document.getElementById('tally_url').value) { fetchTallyCompanies(); fetchVoucherTypes(); }
+        });
+      });
+    </script>
+  </head>
+
+  <body>
+    <!-- ══════════════════ Navbar ══════════════════ -->
+    <nav class="navbar">
+      <div class="navbar-brand">
+        <div class="brand-icon"><i class="bi bi-arrow-left-right" style="color:#fff"></i></div>
+        Tally → Odoo Middleware
+      </div>
+      <div class="navbar-right">
+        <div class="stat-chip">
+          <i class="bi bi-circle-fill" style="font-size:7px;color:var(--success)"></i>
+          <strong>Status:</strong> <span id="statusText">…</span>
+        </div>
+        <div class="stat-chip">
+          <i class="bi bi-shield-check"></i>
+          <strong>License:</strong> <span id="licenseChip" class="pill pill-muted" style="margin:0">…</span>
+        </div>
+        <span class="pill pill-accent">v1.0.0</span>
+      </div>
+    </nav>
+
+    <main>
+
+      <!-- ══════════════════ Step 1: Configure ══════════════════ -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-header-left">
+            <span class="step-badge">Step 1</span>
+            Configure connections
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="form-grid">
+
+            <!-- Row 1: URLs + Version -->
+            <div class="form-group">
+              <label>Tally URL</label>
+              <input type="text" id="tally_url" placeholder="http://localhost:9000" />
+            </div>
+            <div class="form-group">
+              <label>Odoo URL</label>
+              <input type="text" id="odoo_url" placeholder="https://your-odoo.com" />
+            </div>
+            <div class="form-group">
+              <label>
+                Odoo Version
+                <button class="icon-btn" onclick="fetchOdooVersion()" title="Auto-detect version"><i class="bi bi-arrow-clockwise"></i></button>
+              </label>
+              <input type="text" id="odoo_version" placeholder="Auto-detected" readonly />
+            </div>
+
+            <!-- Row 2: Companies + DB -->
+            <div class="form-group">
+              <label>
+                Tally Company
+                <button class="icon-btn" onclick="fetchTallyCompanies()" title="Fetch companies"><i class="bi bi-arrow-clockwise"></i></button>
+              </label>
+              <div class="voucher-select-wrap">
+                <select id="tally_company" onchange="fetchVoucherTypes()">
+                  <option value="">-- Select Company --</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>
+                Odoo Company
+                <button class="icon-btn" onclick="fetchOdooCompanies()" title="Fetch companies"><i class="bi bi-arrow-clockwise"></i></button>
+              </label>
+              <div class="voucher-select-wrap">
+                <select id="odoo_company">
+                  <option value="">-- Select Company --</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Odoo DB</label>
+              <input type="text" id="odoo_db" placeholder="odoo-db-name" />
+            </div>
+
+            <!-- Row 3: Credentials -->
+            <div class="form-group">
+              <label>Odoo Username</label>
+              <input type="text" id="odoo_username" placeholder="user@example.com" />
+            </div>
+            <div class="form-group">
+              <label>Odoo Password</label>
+              <input type="password" id="odoo_password" placeholder="••••••••••" />
+            </div>
+            <div class="form-group" style="justify-content:flex-end">
+              <label style="visibility:hidden">SSL</label>
+              <div class="checkbox-group">
+                <input type="checkbox" id="verify_ssl" checked />
+                <label for="verify_ssl">Verify SSL</label>
+              </div>
+            </div>
+
+            <!-- Row 4: Dates -->
+            <div class="form-group">
+              <label>Date From</label>
+              <input type="date" id="date_from" />
+            </div>
+            <div class="form-group">
+              <label>Date To</label>
+              <input type="date" id="date_to" />
+            </div>
+            <div class="form-group"></div><!-- spacer -->
+
+
+
+            <!-- Row 6: Action buttons -->
+            <div class="form-group full">
+              <div class="action-bar">
+                <button class="btn btn-primary" onclick="save()">
+                  <i class="bi bi-floppy2"></i> Save Configuration
+                </button>
+                <button class="btn btn-outline" onclick="testTally()">
+                  <i class="bi bi-diagram-3"></i> Test Tally
+                </button>
+                <button class="btn btn-outline" onclick="testOdoo()">
+                  <i class="bi bi-cloud-check"></i> Test Odoo
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+
+      <!-- ══════════════════ Step 3: Master Data ══════════════════ -->
+      <div class="card" data-step="masters">
+        <div class="card-header">
+          <div class="card-header-left">
+            <span class="step-badge">Step 2</span>
+            Master data <span style="color:var(--text-muted);font-weight:400">(run in order)</span>
+          </div>
+          <button class="btn btn-success btn-sm" data-flow-btn onclick="runMastersSeq()">
+            <i class="bi bi-play-fill"></i> Run All
+          </button>
+        </div>
+        <div class="card-body">
+          <div class="flow-buttons">
+            <button class="flow-btn" data-flow-btn onclick="handleAction(() => api('/api/sync/accounts','POST'))">1. Sync Chart of Accounts</button>
+            <button class="flow-btn" data-flow-btn onclick="handleAction(() => api('/api/sync/categories','POST'))">2. Categories</button>
+            <button class="flow-btn" data-flow-btn onclick="handleAction(() => api('/api/sync/units_of_measure','POST'))">3. Sync Units of Measure</button>
+            <button class="flow-btn" data-flow-btn onclick="handleAction(() => api('/api/sync/locations','POST'))">4. Locations</button>
+            <button class="flow-btn" data-flow-btn onclick="handleAction(() => api('/api/sync/products','POST'))">5. Products</button>
+            <button class="flow-btn" data-flow-btn onclick="handleAction(() => api('/api/sync/pricelists','POST'))">6. Pricelists</button>
+            <button class="flow-btn" data-flow-btn onclick="handleAction(() => api('/api/sync/partners','POST'))">7. Partners</button>
+            <button class="flow-btn" data-flow-btn onclick="handleAction(() => api('/api/sync/payment_journals','POST'))">8. Payment Journals</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ══════════════════ Step 4: Voucher Section ══════════════════ -->
+      <div class="card" data-step="voucher">
+        <div class="card-header">
+          <div class="card-header-left">
+            <span class="step-badge">Step 3</span>
+            <i class="bi bi-receipt" style="color:var(--accent);font-size:15px"></i>
+            Voucher Section
+          </div>
+        </div>
+        <div class="card-body">
+
+          <!-- Info strip -->
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;padding:10px 14px;background:var(--bg-card-inner);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text-secondary);">
+            <i class="bi bi-info-circle" style="color:var(--accent);font-size:14px;flex-shrink:0"></i>
+            Select a voucher type from your Tally company. Click <strong style="color:var(--text-primary)">Test</strong> to do a <em>dry-run</em> — it fetches &amp; validates records from Tally against Odoo without creating anything. Click <strong style="color:var(--accent)">Sync</strong> to actually push the records into Odoo.
+          </div>
+
+          <!-- Voucher selector + buttons -->
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <!-- Select -->
+            <div style="flex:1;min-width:240px;position:relative;">
+              <select id="voucher_type" data-flow-btn
+                style="width:100%;padding:10px 38px 10px 14px;background:var(--bg-input);border:1px solid var(--border);border-radius:8px;color:var(--text-primary);font-family:inherit;font-size:13px;cursor:pointer;outline:none;appearance:none;transition:border-color .2s,box-shadow .2s;"
+                onfocus="this.style.borderColor='var(--border-focus)';this.style.boxShadow='0 0 0 3px var(--accent-glow)'"
+                onblur="this.style.borderColor='var(--border)';this.style.boxShadow='none'">
+                <option value="">— Select Voucher Type —</option>
+              </select>
+              <i class="bi bi-chevron-down" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:12px;pointer-events:none;"></i>
+            </div>
+
+            <!-- Refresh -->
+            <button class="btn btn-ghost btn-sm" onclick="fetchVoucherTypes()" title="Refresh voucher list from Tally">
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+
+            <!-- Test -->
+            <button class="btn btn-outline" data-flow-btn id="voucherTestBtn" onclick="testVoucher()"
+              style="gap:8px;">
+              <i class="bi bi-play-circle"></i> Test
+            </button>
+
+            <!-- Sync -->
+            <button class="btn btn-primary" data-flow-btn id="voucherSyncBtn" onclick="syncVoucher()"
+              style="gap:8px;">
+              <i class="bi bi-cloud-upload"></i> Sync
+            </button>
+          </div>
+
+          <!-- Picking creation control checkbox -->
+          <div style="display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;">
+            <div class="checkbox-group">
+              <input type="checkbox" id="create_pickings" checked />
+              <label for="create_pickings">Create Pickings (Delivery/Receipt)</label>
+            </div>
+            <span style="font-size:11px;color:var(--text-muted);margin-left:auto;">If enabled, delivery notes, receipts, and returns are created during sync.</span>
+          </div>
+
+          <!-- Dry-run preview panel (shown after clicking Test) -->
+          <div id="dryRunPanel" style="display:none;margin-top:16px;padding:16px;background:var(--bg-card-inner);border:1px solid var(--border);border-radius:10px;"></div>
+
+        </div>
+      </div>
+
+    </main>
+
+    <!-- ══════════════════ Toast Container ══════════════════ -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- ══════════════════ Loading Overlay ══════════════════ -->
+    <div id="loadingOverlay" class="loading-overlay">
+      <div class="spinner"></div>
+      <span class="loading-text">Processing…</span>
+    </div>
+
+  </body>
+</html>
